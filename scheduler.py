@@ -28,8 +28,13 @@ def _best_for_role(pool, subject_lower, role, date_str):
         return None, pool
 
     if role in ("supervisor", "helper"):
-        matching = [t for t in pool if t["subject"].strip().lower() == subject_lower]
-        chosen = matching[0] if matching else pool[0]
+        week_start, week_end = _week_bounds(date_str)
+        week_counts = db.get_classroom_counts_for_week(week_start, week_end)
+        chosen = min(pool, key=lambda t: (
+            0 if t["subject"].strip().lower() == subject_lower else 1,
+            week_counts.get(t["id"], 0),
+            t["name"].lower(),
+        ))
     else:  # fiscal
         week_start, week_end = _week_bounds(date_str)
         week_counts = db.get_classroom_counts_for_week(week_start, week_end)

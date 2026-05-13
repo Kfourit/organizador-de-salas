@@ -32,7 +32,7 @@ O banco de dados (`organizador_salas.db`) será criado automaticamente na mesma 
 - Use os botões **◀ Semana Anterior** e **Próxima Semana ▶** para navegar entre semanas.
 - Clique em **Ir para semana...** para abrir um calendário e saltar para qualquer semana.
 - Clique em qualquer célula da grade para ver ou agendar provas naquele dia e horário.
-- Ao adicionar uma prova, informe a **disciplina**. O sistema atribui automaticamente uma **Banca**, um **Apoio** e um **Fiscal por sala**, dando preferência a professores da mesma disciplina para Banca e Apoio, e distribuindo os fiscais de forma equilibrada pela semana.
+- Ao adicionar uma prova, informe a **disciplina**. O sistema atribui automaticamente uma **Banca**, um **Apoio** e um **Fiscal por sala**, seguindo as regras de prioridade descritas abaixo.
 - Após a atribuição automática, você pode alterar qualquer função usando os menus suspensos dentro da célula de diálogo.
 
 ### Professores
@@ -94,10 +94,10 @@ organizador-de-salas/
 
 ## Regras de atribuição automática
 
-| Função  | Critério de escolha |
-|---------|---------------------|
-| Banca   | Prefere professor da mesma disciplina da prova |
-| Apoio   | Prefere professor da mesma disciplina da prova |
-| Fiscal  | Prefere professor com menos salas atribuídas na semana; desempate alfabético |
+| Função  | Critério de escolha (em ordem de prioridade) |
+|---------|----------------------------------------------|
+| Banca   | 1º mesma disciplina da prova · 2º menos salas na semana · 3º ordem alfabética |
+| Apoio   | 1º mesma disciplina da prova · 2º menos salas na semana · 3º ordem alfabética |
+| Fiscal  | 1º menos salas na semana · 2º ordem alfabética |
 
 Nenhum professor é alocado em dois papéis no mesmo horário.
