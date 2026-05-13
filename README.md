@@ -96,8 +96,10 @@ organizador-de-salas/
 
 | Função  | Critério de escolha (em ordem de prioridade) |
 |---------|----------------------------------------------|
-| Banca   | 1º mesma disciplina da prova · 2º menos salas na semana · 3º ordem alfabética |
-| Apoio   | 1º mesma disciplina da prova · 2º menos salas na semana · 3º ordem alfabética |
-| Fiscal  | 1º menos salas na semana · 2º ordem alfabética |
+| Banca   | 1º mesma disciplina da prova · 2º menos atribuições na semana · 3º ordem alfabética |
+| Apoio   | 1º mesma disciplina da prova · 2º menos atribuições na semana · 3º ordem alfabética |
+| Fiscal  | 1º menos atribuições na semana · 2º ordem alfabética |
+
+> **Atribuições na semana** = soma de todas as funções exercidas (Fiscal, Banca e Apoio).
 
 Nenhum professor é alocado em dois papéis no mesmo horário.

@@ -221,7 +221,9 @@ class App:
 
         tk.Label(form, text="Nome:", bg=C_WHITE).grid(row=0, column=0, sticky=tk.W, padx=4, pady=5)
         self._t_name = tk.StringVar()
-        tk.Entry(form, textvariable=self._t_name, width=34).grid(row=0, column=1, padx=8, sticky=tk.W)
+        e = tk.Entry(form, textvariable=self._t_name, width=34)
+        e.grid(row=0, column=1, padx=8, sticky=tk.W)
+        e.bind("<Return>", lambda _: self._add_teacher())
 
         tk.Label(form, text="Disciplina:", bg=C_WHITE).grid(row=1, column=0, sticky=tk.W, padx=4, pady=5)
         self._t_subj = tk.StringVar()
@@ -350,7 +352,9 @@ class App:
 
         tk.Label(form, text="Nome/Número:", bg=C_WHITE).grid(row=0, column=0, sticky=tk.W, padx=4, pady=5)
         self._c_name = tk.StringVar()
-        tk.Entry(form, textvariable=self._c_name, width=34).grid(row=0, column=1, padx=8, sticky=tk.W)
+        e = tk.Entry(form, textvariable=self._c_name, width=34)
+        e.grid(row=0, column=1, padx=8, sticky=tk.W)
+        e.bind("<Return>", lambda _: self._add_classroom())
 
         _btn(form, "Adicionar Sala", self._add_classroom, bg=C_SUCCESS).grid(
             row=1, column=1, sticky=tk.W, pady=8
@@ -412,6 +416,7 @@ class App:
         if messagebox.askyesno("Confirmar", f"Remover a sala «{name}»?"):
             db.remove_classroom(cid)
             self._refresh_classroom_list()
+            self._refresh_week_grid()
 
     def _refresh_classroom_list(self):
         self._c_tree.delete(*self._c_tree.get_children())
@@ -430,7 +435,9 @@ class App:
 
         tk.Label(form, text="Nome:", bg=C_WHITE).grid(row=0, column=0, sticky=tk.W, padx=4, pady=5)
         self._s_name = tk.StringVar()
-        tk.Entry(form, textvariable=self._s_name, width=34).grid(row=0, column=1, padx=8, sticky=tk.W)
+        e = tk.Entry(form, textvariable=self._s_name, width=34)
+        e.grid(row=0, column=1, padx=8, sticky=tk.W)
+        e.bind("<Return>", lambda _: self._add_subject())
 
         _btn(form, "Adicionar Matéria", self._add_subject, bg=C_SUCCESS).grid(
             row=1, column=1, sticky=tk.W, pady=8
@@ -512,7 +519,9 @@ class App:
 
         tk.Label(form, text="Horário:", bg=C_WHITE).grid(row=0, column=0, sticky=tk.W, padx=4, pady=5)
         self._sl_name = tk.StringVar()
-        tk.Entry(form, textvariable=self._sl_name, width=34).grid(row=0, column=1, padx=8, sticky=tk.W)
+        e = tk.Entry(form, textvariable=self._sl_name, width=34)
+        e.grid(row=0, column=1, padx=8, sticky=tk.W)
+        e.bind("<Return>", lambda _: self._add_timeslot())
         tk.Label(form, text='ex: "13:00 – 14:40"', bg=C_WHITE, fg="#888",
                  font=("Arial", 8)).grid(row=1, column=1, sticky=tk.W, padx=8)
 

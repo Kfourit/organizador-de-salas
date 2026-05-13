@@ -396,15 +396,29 @@ def get_classroom_teachers(test_id):
 
 
 def get_classroom_counts_for_week(week_start_str, week_end_str):
-    """Return {teacher_id: count} of classroom-fiscal assignments in the week."""
+    """Return {teacher_id: count} of all assignments in the week (fiscal + banca + apoio)."""
     conn = _get_conn()
     rows = conn.execute("""
-        SELECT ct.teacher_id, COUNT(*) AS cnt
-        FROM classroom_teachers ct
-        JOIN tests t ON ct.test_id = t.id
-        WHERE t.date >= ? AND t.date <= ? AND ct.teacher_id IS NOT NULL
-        GROUP BY ct.teacher_id
-    """, (week_start_str, week_end_str)).fetchall()
+        SELECT teacher_id, COUNT(*) AS cnt FROM (
+            SELECT ct.teacher_id
+            FROM classroom_teachers ct
+            JOIN tests t ON ct.test_id = t.id
+            WHERE t.date >= ? AND t.date <= ? AND ct.teacher_id IS NOT NULL
+            UNION ALL
+            SELECT a.supervisor_id AS teacher_id
+            FROM assignments a
+            JOIN tests t ON a.test_id = t.id
+            WHERE t.date >= ? AND t.date <= ? AND a.supervisor_id IS NOT NULL
+            UNION ALL
+            SELECT a.helper_id AS teacher_id
+            FROM assignments a
+            JOIN tests t ON a.test_id = t.id
+            WHERE t.date >= ? AND t.date <= ? AND a.helper_id IS NOT NULL
+        )
+        GROUP BY teacher_id
+    """, (week_start_str, week_end_str,
+          week_start_str, week_end_str,
+          week_start_str, week_end_str)).fetchall()
     conn.close()
     return {r["teacher_id"]: r["cnt"] for r in rows}
 
