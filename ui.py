@@ -381,6 +381,7 @@ class App:
         db.add_classroom(name)
         self._c_name.set("")
         self._refresh_classroom_list()
+        self._refresh_avail_rooms()
 
     def _edit_classroom(self):
         sel = self._c_tree.selection()
@@ -403,6 +404,7 @@ class App:
             db.update_classroom(cid, name)
             win.destroy()
             self._refresh_classroom_list()
+            self._refresh_avail_rooms()
 
         _edit_dialog(self.root, "Editar Sala", [("Nome/Número", cur_name, "entry")], save)
 
@@ -417,6 +419,7 @@ class App:
             db.remove_classroom(cid)
             self._refresh_classroom_list()
             self._refresh_week_grid()
+            self._refresh_avail_rooms()
 
     def _refresh_classroom_list(self):
         self._c_tree.delete(*self._c_tree.get_children())
@@ -625,7 +628,7 @@ class App:
         self._avail_combo = ttk.Combobox(top, textvariable=self._avail_var,
                                           state="readonly", width=38)
         self._avail_combo.pack(side=tk.LEFT, padx=10)
-        self._avail_combo.bind("<<ComboboxSelected>>", lambda e: self._refresh_avail_grid())
+        self._avail_combo.bind("<<ComboboxSelected>>", lambda e: self._refresh_avail_selection())
 
         tk.Label(
             f,
@@ -635,6 +638,19 @@ class App:
 
         self._avail_grid = tk.Frame(f, bg=C_WHITE)
         self._avail_grid.pack(fill=tk.BOTH, expand=True, padx=14, pady=6)
+
+        rooms_lf = _lf(f, "Salas disponíveis para fiscalização")
+        rooms_lf.pack(fill=tk.X, padx=14, pady=(0, 14))
+
+        tk.Label(
+            rooms_lf,
+            text="Clique em uma sala para alternar entre Disponível / Indisponível "
+                 "(por padrão, o professor está disponível para todas as salas).",
+            bg=C_WHITE, fg="#555", font=("Arial", 9), justify=tk.LEFT,
+        ).pack(anchor=tk.W, pady=(0, 6))
+
+        self._avail_rooms = tk.Frame(rooms_lf, bg=C_WHITE)
+        self._avail_rooms.pack(fill=tk.X)
 
     def _refresh_avail_panel(self):
         teachers = db.get_teachers()
@@ -646,7 +662,11 @@ class App:
             self._avail_var.set(current)
         elif names:
             self._avail_combo.current(0)
+        self._refresh_avail_selection()
+
+    def _refresh_avail_selection(self):
         self._refresh_avail_grid()
+        self._refresh_avail_rooms()
 
     def _refresh_avail_grid(self):
         for w in self._avail_grid.winfo_children():
@@ -696,6 +716,44 @@ class App:
             scheduler.reassign_after_unavailability(teacher_id, date_str, time_slot)
             self._refresh_week_grid()
         self._refresh_avail_grid()
+
+    def _refresh_avail_rooms(self):
+        for w in self._avail_rooms.winfo_children():
+            w.destroy()
+
+        if not self._avail_teachers:
+            return
+
+        idx = self._avail_combo.current()
+        if idx < 0:
+            return
+        teacher = self._avail_teachers[idx]
+
+        classrooms = db.get_classrooms()
+        if not classrooms:
+            tk.Label(self._avail_rooms, text="Nenhuma sala cadastrada.",
+                     bg=C_WHITE, fg="#999").pack()
+            return
+
+        unavail_rooms = db.get_teacher_unavailable_classroom_ids(teacher["id"])
+
+        cols = 5
+        for i, c in enumerate(classrooms):
+            is_unavail = c["id"] in unavail_rooms
+            bg   = C_DANGER if is_unavail else C_SUCCESS
+            text = f"{c['name']}: {'Indisponível' if is_unavail else 'Disponível'}"
+            tk.Button(
+                self._avail_rooms, text=text, bg=bg, fg=C_WHITE,
+                font=("Arial", 8), relief=tk.FLAT, cursor="hand2",
+                command=lambda tid=teacher["id"], cid=c["id"]: self._toggle_room_avail(tid, cid),
+            ).grid(row=i // cols, column=i % cols, sticky="nsew", padx=2, pady=2)
+
+        for col in range(cols):
+            self._avail_rooms.columnconfigure(col, weight=1)
+
+    def _toggle_room_avail(self, teacher_id, classroom_id):
+        db.toggle_classroom_availability(teacher_id, classroom_id)
+        self._refresh_avail_rooms()
 
 
 # ── Cell dialog ───────────────────────────────────────────────────────────────

@@ -71,14 +71,16 @@ def auto_assign(test_id, date_str, time_slot, subject):
     # ── Fiscais: sort remaining pool by week classroom load ───────────────────
     week_start, week_end = _week_bounds(date_str)
     week_counts = db.get_classroom_counts_for_week(week_start, week_end)
-    available.sort(key=lambda t: (week_counts.get(t["id"], 0), t["name"].lower()))
 
     for classroom in db.get_classrooms():
-        if available:
-            fiscal    = available.pop(0)
+        room_blocked = db.get_unavailable_teacher_ids_for_classroom(classroom["id"])
+        room_pool = [t for t in available if t["id"] not in room_blocked]
+        room_pool.sort(key=lambda t: (week_counts.get(t["id"], 0), t["name"].lower()))
+        if room_pool:
+            fiscal    = room_pool[0]
             fiscal_id = fiscal["id"]
+            available.remove(fiscal)
             week_counts[fiscal_id] = week_counts.get(fiscal_id, 0) + 1
-            available.sort(key=lambda t: (week_counts.get(t["id"], 0), t["name"].lower()))
         else:
             fiscal_id = None
         db.set_classroom_teacher(test_id, classroom["id"], fiscal_id)
@@ -109,6 +111,8 @@ def reassign_empty_slots(date_str, time_slot):
         for ct in test.get("classroom_teachers", []):
             if ct.get("teacher_id") is None:
                 pool = _available_pool(date_str, time_slot)
+                room_blocked = db.get_unavailable_teacher_ids_for_classroom(ct["classroom_id"])
+                pool = [t for t in pool if t["id"] not in room_blocked]
                 replacement, _ = _best_for_role(pool, subject_lower, "fiscal", date_str)
                 db.set_classroom_teacher(
                     test_id, ct["classroom_id"],
@@ -147,6 +151,8 @@ def reassign_after_unavailability(teacher_id, date_str, time_slot):
             if ct.get("teacher_id") == teacher_id:
                 db.set_classroom_teacher(test_id, ct["classroom_id"], None)
                 pool = _available_pool(date_str, time_slot)
+                room_blocked = db.get_unavailable_teacher_ids_for_classroom(ct["classroom_id"])
+                pool = [t for t in pool if t["id"] not in room_blocked]
                 replacement, _ = _best_for_role(pool, subject_lower, "fiscal", date_str)
                 db.set_classroom_teacher(
                     test_id, ct["classroom_id"],

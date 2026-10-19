@@ -72,6 +72,14 @@ def init_db():
             label TEXT NOT NULL UNIQUE,
             sort_order INTEGER NOT NULL DEFAULT 0
         );
+        CREATE TABLE IF NOT EXISTS classroom_unavailability (
+            id           INTEGER PRIMARY KEY AUTOINCREMENT,
+            teacher_id   INTEGER NOT NULL,
+            classroom_id INTEGER NOT NULL,
+            UNIQUE(teacher_id, classroom_id),
+            FOREIGN KEY (teacher_id)   REFERENCES teachers(id),
+            FOREIGN KEY (classroom_id) REFERENCES classrooms(id)
+        );
     """)
 
     # Migrate old schema: tests used to carry classroom_id
@@ -239,6 +247,7 @@ def add_teacher(name, subject):
 def remove_teacher(teacher_id):
     conn = _get_conn()
     conn.execute("DELETE FROM unavailability WHERE teacher_id = ?", (teacher_id,))
+    conn.execute("DELETE FROM classroom_unavailability WHERE teacher_id = ?", (teacher_id,))
     conn.execute("UPDATE assignments SET supervisor_id = NULL WHERE supervisor_id = ?", (teacher_id,))
     conn.execute("UPDATE assignments SET helper_id = NULL WHERE helper_id = ?", (teacher_id,))
     conn.execute("UPDATE classroom_teachers SET teacher_id = NULL WHERE teacher_id = ?", (teacher_id,))
@@ -274,6 +283,7 @@ def add_classroom(name):
 def remove_classroom(classroom_id):
     conn = _get_conn()
     conn.execute("DELETE FROM classroom_teachers WHERE classroom_id = ?", (classroom_id,))
+    conn.execute("DELETE FROM classroom_unavailability WHERE classroom_id = ?", (classroom_id,))
     conn.execute("DELETE FROM classrooms WHERE id = ?", (classroom_id,))
     conn.commit()
     conn.close()
@@ -560,6 +570,48 @@ def toggle_unavailability(teacher_id, date_str, time_slot):
             (teacher_id, date_str, time_slot),
         )
         result = True
+    conn.commit()
+    conn.close()
+    return result
+
+
+# ── Classroom availability (which rooms a teacher can fiscalize) ────────────
+
+def get_teacher_unavailable_classroom_ids(teacher_id):
+    conn = _get_conn()
+    rows = conn.execute(
+        "SELECT classroom_id FROM classroom_unavailability WHERE teacher_id = ?",
+        (teacher_id,),
+    ).fetchall()
+    conn.close()
+    return {r["classroom_id"] for r in rows}
+
+
+def get_unavailable_teacher_ids_for_classroom(classroom_id):
+    conn = _get_conn()
+    rows = conn.execute(
+        "SELECT teacher_id FROM classroom_unavailability WHERE classroom_id = ?",
+        (classroom_id,),
+    ).fetchall()
+    conn.close()
+    return {r["teacher_id"] for r in rows}
+
+
+def toggle_classroom_availability(teacher_id, classroom_id):
+    conn = _get_conn()
+    existing = conn.execute(
+        "SELECT id FROM classroom_unavailability WHERE teacher_id = ? AND classroom_id = ?",
+        (teacher_id, classroom_id),
+    ).fetchone()
+    if existing:
+        conn.execute("DELETE FROM classroom_unavailability WHERE id = ?", (existing["id"],))
+        result = True  # now available
+    else:
+        conn.execute(
+            "INSERT INTO classroom_unavailability (teacher_id, classroom_id) VALUES (?, ?)",
+            (teacher_id, classroom_id),
+        )
+        result = False  # now unavailable
     conn.commit()
     conn.close()
     return result
