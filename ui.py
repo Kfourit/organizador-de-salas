@@ -261,6 +261,7 @@ class App:
         self._t_name.set("")
         self._t_subj.set("")
         self._refresh_teacher_list()
+        self._refresh_avail_panel()
 
     def _edit_teacher(self):
         sel = self._t_tree.selection()
@@ -287,6 +288,7 @@ class App:
             win.destroy()
             self._refresh_teacher_list()
             self._refresh_week_grid()
+            self._refresh_avail_panel()
 
         _edit_dialog(self.root, "Editar Professor",
                      [("Nome", cur_name, "entry"), ("Disciplina", cur_subj, subjects)],
@@ -306,6 +308,7 @@ class App:
                 scheduler.reassign_empty_slots(date_str, time_slot)
             self._refresh_teacher_list()
             self._refresh_week_grid()
+            self._refresh_avail_panel()
 
     def _sort_teachers(self, col):
         if self._t_sort_col == col:
@@ -653,15 +656,22 @@ class App:
         self._avail_rooms.pack(fill=tk.X)
 
     def _refresh_avail_panel(self):
+        # Keep the selected teacher by id, so renames don't reset the selection
+        prev_idx = self._avail_combo.current()
+        prev_id = (self._avail_teachers[prev_idx]["id"]
+                   if prev_idx >= 0 else None)
+
         teachers = db.get_teachers()
         self._avail_teachers = teachers
         names = [f"{t['name']}  ({t['subject']})" for t in teachers]
-        current = self._avail_var.get()
         self._avail_combo["values"] = names
-        if current in names:
-            self._avail_var.set(current)
+        ids = [t["id"] for t in teachers]
+        if prev_id in ids:
+            self._avail_combo.current(ids.index(prev_id))
         elif names:
             self._avail_combo.current(0)
+        else:
+            self._avail_var.set("")
         self._refresh_avail_selection()
 
     def _refresh_avail_selection(self):
