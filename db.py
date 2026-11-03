@@ -528,6 +528,20 @@ def get_assigned_teacher_ids(date_str, time_slot, exclude_test_id=None):
     return ids
 
 
+def get_teacher_ids_in_classroom_on_date(date_str, classroom_id, exclude_test_id=None):
+    """Return ids of teachers already fiscalizing this classroom on this date."""
+    conn = _get_conn()
+    extra = " AND t.id != ?" if exclude_test_id is not None else ""
+    params = [date_str, classroom_id] + ([exclude_test_id] if exclude_test_id is not None else [])
+    rows = conn.execute(f"""
+        SELECT ct.teacher_id
+        FROM tests t JOIN classroom_teachers ct ON t.id = ct.test_id
+        WHERE t.date = ? AND ct.classroom_id = ? AND ct.teacher_id IS NOT NULL{extra}
+    """, params).fetchall()
+    conn.close()
+    return {r["teacher_id"] for r in rows}
+
+
 def get_teacher_assignment_slots(teacher_id):
     """Return all distinct (date, time_slot) pairs where teacher holds any role."""
     conn = _get_conn()

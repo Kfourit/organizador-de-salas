@@ -1,3 +1,4 @@
+import random
 from datetime import date, timedelta
 import db
 
@@ -33,12 +34,12 @@ def _best_for_role(pool, subject_lower, role, date_str):
         chosen = min(pool, key=lambda t: (
             0 if t["subject"].strip().lower() == subject_lower else 1,
             week_counts.get(t["id"], 0),
-            t["name"].lower(),
+            random.random(),
         ))
     else:  # fiscal
         week_start, week_end = _week_bounds(date_str)
         week_counts = db.get_classroom_counts_for_week(week_start, week_end)
-        chosen = min(pool, key=lambda t: (week_counts.get(t["id"], 0), t["name"].lower()))
+        chosen = min(pool, key=lambda t: (week_counts.get(t["id"], 0), random.random()))
 
     return chosen, [t for t in pool if t["id"] != chosen["id"]]
 
@@ -50,8 +51,9 @@ def auto_assign(test_id, date_str, time_slot, subject):
     Priority rules:
     - Supervisor / helper: prefer teachers whose subject matches the test subject.
     - Fiscais: prefer teachers with fewer classroom assignments this week,
-      then alphabetical as tiebreaker.
+      then random as tiebreaker.
     - No teacher is assigned to two roles at the same time slot.
+    - No teacher fiscalizes the same classroom twice on the same day.
     """
     unavailable  = db.get_unavailable_teacher_ids(date_str, time_slot)
     already_used = db.get_assigned_teacher_ids(date_str, time_slot, exclude_test_id=test_id)
@@ -73,9 +75,10 @@ def auto_assign(test_id, date_str, time_slot, subject):
     week_counts = db.get_classroom_counts_for_week(week_start, week_end)
 
     for classroom in db.get_classrooms():
-        room_blocked = db.get_unavailable_teacher_ids_for_classroom(classroom["id"])
+        room_blocked = (db.get_unavailable_teacher_ids_for_classroom(classroom["id"])
+                        | db.get_teacher_ids_in_classroom_on_date(date_str, classroom["id"], exclude_test_id=test_id))
         room_pool = [t for t in available if t["id"] not in room_blocked]
-        room_pool.sort(key=lambda t: (week_counts.get(t["id"], 0), t["name"].lower()))
+        room_pool.sort(key=lambda t: (week_counts.get(t["id"], 0), random.random()))
         if room_pool:
             fiscal    = room_pool[0]
             fiscal_id = fiscal["id"]
@@ -111,7 +114,8 @@ def reassign_empty_slots(date_str, time_slot):
         for ct in test.get("classroom_teachers", []):
             if ct.get("teacher_id") is None:
                 pool = _available_pool(date_str, time_slot)
-                room_blocked = db.get_unavailable_teacher_ids_for_classroom(ct["classroom_id"])
+                room_blocked = (db.get_unavailable_teacher_ids_for_classroom(ct["classroom_id"])
+                                | db.get_teacher_ids_in_classroom_on_date(date_str, ct["classroom_id"], exclude_test_id=test_id))
                 pool = [t for t in pool if t["id"] not in room_blocked]
                 replacement, _ = _best_for_role(pool, subject_lower, "fiscal", date_str)
                 db.set_classroom_teacher(
@@ -151,7 +155,8 @@ def reassign_after_unavailability(teacher_id, date_str, time_slot):
             if ct.get("teacher_id") == teacher_id:
                 db.set_classroom_teacher(test_id, ct["classroom_id"], None)
                 pool = _available_pool(date_str, time_slot)
-                room_blocked = db.get_unavailable_teacher_ids_for_classroom(ct["classroom_id"])
+                room_blocked = (db.get_unavailable_teacher_ids_for_classroom(ct["classroom_id"])
+                                | db.get_teacher_ids_in_classroom_on_date(date_str, ct["classroom_id"], exclude_test_id=test_id))
                 pool = [t for t in pool if t["id"] not in room_blocked]
                 replacement, _ = _best_for_role(pool, subject_lower, "fiscal", date_str)
                 db.set_classroom_teacher(

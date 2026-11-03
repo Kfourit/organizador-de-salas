@@ -170,6 +170,27 @@ class App:
                 cell_tests = cells.get((date_str, slot), [])
                 self._make_cell(date_str, slot, cell_tests, row + 1, col + 1)
 
+        # Weekly load summary (Fiscal + Banca + Apoio) below the grid
+        week_counts = db.get_classroom_counts_for_week(ws, we)
+        summary = _lf(self._grid_frame, "Atribuições na Semana")
+        summary.grid(row=len(db.get_time_slot_labels()) + 1, column=0, columnspan=8,
+                     sticky="ew", padx=1, pady=(10, 4))
+        teachers = sorted(db.get_teachers(), key=lambda t: t["name"].lower())
+        per_row = 6
+        for i, t in enumerate(teachers):
+            cnt = week_counts.get(t["id"], 0)
+            tk.Label(summary, text=f"{t['name']}: {cnt} salas",
+                     bg=C_CELL_FILLED if cnt else C_CELL_EMPTY,
+                     fg="#000" if cnt else "#999",
+                     font=("Arial", 10), anchor=tk.W, padx=6, pady=3,
+                     relief=tk.GROOVE, bd=1).grid(
+                row=i // per_row, column=i % per_row, sticky="ew", padx=2, pady=2)
+        for c in range(per_row):
+            summary.columnconfigure(c, weight=1)
+        if not teachers:
+            tk.Label(summary, text="Nenhum professor cadastrado.",
+                     bg=C_WHITE, fg="#999").grid(row=0, column=0, sticky=tk.W)
+
         self._grid_frame.columnconfigure(0, weight=0)
         for c in range(1, 8):
             self._grid_frame.columnconfigure(c, weight=1)
@@ -261,6 +282,7 @@ class App:
         self._t_name.set("")
         self._t_subj.set("")
         self._refresh_teacher_list()
+        self._refresh_week_grid()
         self._refresh_avail_panel()
 
     def _edit_teacher(self):
